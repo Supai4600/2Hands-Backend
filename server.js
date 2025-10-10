@@ -1,9 +1,11 @@
 const express = require('express');
 const bodyParser = require('body-parser');
-const cors = require('cors');  // เพิ่มการ import
+const cors = require('cors');  
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs'); // ใช้ bcryptjs สำหรับการแฮชรหัสผ่าน
 const sql = require('mssql');
 const poolPromise = require('./db');
+require('dotenv').config(); // ใช้ dotenv สำหรับโหลด .env
 
 const app = express();
 const port = 3000;
@@ -16,11 +18,16 @@ app.use(bodyParser.json());
 
 // Signup API
 app.post('/api/signup', async (req, res) => {
-  const { username, email, password } = req.body;
+  const { username, email, password, confirmPassword } = req.body;
 
   // ตรวจสอบว่ามีข้อมูลที่จำเป็นหรือไม่
-  if (!username || !email || !password) {
-    return res.status(400).send('Username, email, and password are required');
+  if (!username || !email || !password || !confirmPassword) {
+    return res.status(400).send('Username, email, password, and confirmPassword are required');
+  }
+
+  // ตรวจสอบรหัสผ่านและยืนยันรหัสผ่านให้ตรงกัน
+  if (password !== confirmPassword) {
+    return res.status(400).send('Passwords do not match');
   }
 
   try {
@@ -74,14 +81,19 @@ app.post('/api/login', async (req, res) => {
 
     const user = result.recordset[0];
 
-    // ไม่ใช้การเปรียบเทียบรหัสผ่าน
-    if (password !== user.password) {
-      return res.status(400).send('Incorrect password');
-    }
+    // ใช้ bcrypt.compare สำหรับการตรวจสอบรหัสผ่านที่แฮชแล้ว
+    bcrypt.compare(password, user.password, (err, isMatch) => {
+      if (err) {
+        return res.status(500).send('Error comparing password');
+      }
+      if (!isMatch) {
+        return res.status(400).send('Incorrect password');
+      }
 
-    // สร้าง JWT token
-    const token = jwt.sign({ userId: user.id }, 'your_jwt_secret', { expiresIn: '1h' });
-    res.json({ message: 'Login successful', token });
+      // สร้าง JWT token
+      const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '1h' }); // ใช้ JWT_SECRET จาก environment variable
+      res.json({ message: 'Login successful', token });
+    });
   } catch (err) {
     console.error(err);
     res.status(500).send('Error connecting to database');
