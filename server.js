@@ -22,12 +22,12 @@ app.post('/api/signup', async (req, res) => {
 
   // ตรวจสอบว่ามีข้อมูลที่จำเป็นหรือไม่
   if (!username || !email || !password || !confirmPassword) {
-    return res.status(400).send('Username, email, password, and confirmPassword are required');
+    return res.status(400).json({ message: 'Username, email, password, and confirmPassword are required' });
   }
 
   // ตรวจสอบรหัสผ่านและยืนยันรหัสผ่านให้ตรงกัน
   if (password !== confirmPassword) {
-    return res.status(400).send('Passwords do not match');
+    return res.status(400).json({ message: 'Passwords do not match' });
   }
 
   try {
@@ -38,12 +38,12 @@ app.post('/api/signup', async (req, res) => {
       .query('SELECT * FROM users WHERE username = @username OR email = @email');
 
     if (result.recordset.length > 0) {
-      return res.status(400).send('Username or email already exists');
+      return res.status(400).json({ message: 'Username or email already exists' });
     }
 
     // เข้ารหัสรหัสผ่าน
     bcrypt.hash(password, 10, async (err, hashedPassword) => {
-      if (err) return res.status(500).send('Error hashing password');
+      if (err) return res.status(500).json({ message: 'Error hashing password' });
 
       // แทรกข้อมูลผู้ใช้ใหม่ลงในฐานข้อมูล
       const insertQuery = 'INSERT INTO users (username, email, password) VALUES (@username, @email, @password)';
@@ -53,15 +53,17 @@ app.post('/api/signup', async (req, res) => {
         .input('password', sql.VarChar(255), hashedPassword)
         .query(insertQuery);
 
-      res.status(201).send('User created successfully');
+      // ส่งข้อมูลในรูปแบบ JSON
+      res.status(201).json({ message: 'User created successfully' });
     });
   } catch (err) {
     console.error(err);
-    res.status(500).send('Error connecting to database');
+    res.status(500).json({ message: 'Error connecting to database' });
   }
 });
 
-// Login API
+
+
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
 
@@ -81,7 +83,8 @@ app.post('/api/login', async (req, res) => {
 
     const user = result.recordset[0];
 
-    // ใช้ bcrypt.compare สำหรับการตรวจสอบรหัสผ่านที่แฮชแล้ว
+    // ตรวจสอบค่า username และส่งกลับ
+    console.log('User found:', user.username);  // ตรวจสอบว่า username มีค่า
     bcrypt.compare(password, user.password, (err, isMatch) => {
       if (err) {
         return res.status(500).send('Error comparing password');
@@ -91,14 +94,17 @@ app.post('/api/login', async (req, res) => {
       }
 
       // สร้าง JWT token
-      const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '1h' }); // ใช้ JWT_SECRET จาก environment variable
-      res.json({ message: 'Login successful', token });
+      const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+      res.json({ message: 'Login successful', token, username: user.username });  // ส่ง username กลับด้วย
     });
   } catch (err) {
     console.error(err);
     res.status(500).send('Error connecting to database');
   }
 });
+
+
+
 
 // Start server
 app.listen(port, () => {

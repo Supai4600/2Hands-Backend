@@ -3,9 +3,9 @@ const sql = require('mssql');
 // การตั้งค่าการเชื่อมต่อฐานข้อมูล
 const config = {
   user: 'sa',
-  password: 'joygamguy232425',  // เปลี่ยนเป็นรหัสผ่านจริง
-  server: 'LAPTOP-MJQMGNUS',  // SQL Server instance
-  database: '2H',  // ชื่อฐานข้อมูล
+  password: 'meow00232',  // เปลี่ยนเป็นรหัสผ่านจริง
+  server: 'NONG-SU',  // SQL Server instance
+  database: 'twohands',  // ชื่อฐานข้อมูล
   options: {
     encrypt: true,  // ใช้เมื่อ SQL Server อยู่บน Azure
     trustServerCertificate: true  // ใช้ถ้าไม่ใช่ Azure
