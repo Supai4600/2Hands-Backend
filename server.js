@@ -103,6 +103,52 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// ------------------------- ADD PRODUCT -------------------------
+app.post('/api/products', async (req, res) => {
+  const { name, category, price, image_url, description } = req.body;
+
+  if (!name || !category || !price || !image_url) {
+    return res.status(400).json({ message: 'Name, category, price, and image_url are required' });
+  }
+
+  try {
+    const pool = await poolPromise;
+    const insertQuery = `
+      INSERT INTO products (name, category, price, image_url, description)
+      VALUES (@name, @category, @price, @image_url, @description)
+    `;
+    await pool.request()
+      .input('name', sql.VarChar(255), name)
+      .input('category', sql.VarChar(100), category)
+      .input('price', sql.Decimal(10, 2), price)
+      .input('image_url', sql.Text, image_url)
+      .input('description', sql.Text, description)
+      .query(insertQuery);
+
+    res.status(201).json({ message: 'Product added successfully' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Database error' });
+  }
+});
+
+//----------------------------------------------------//
+// ดึงข้อมูลสินค้าโดยแบ่งประเภท
+app.get('/api/products/:category', async (req, res) => {
+  const { category } = req.params;  // ดึง category จาก URL
+  try {
+    const pool = await poolPromise;
+    const result = await pool.request()
+      .input('category', sql.VarChar, category)
+      .query('SELECT * FROM products WHERE category = @category');
+    res.json(result.recordset);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Database error' });
+  }
+});
+
+
 // ------------------------- ADMIN ROUTE -------------------------
 app.get('/api/admin', async (req, res) => {
   const authHeader = req.headers.authorization;
@@ -122,6 +168,7 @@ app.get('/api/admin', async (req, res) => {
   }
 });
 
+
  
 
 
@@ -129,3 +176,5 @@ app.get('/api/admin', async (req, res) => {
 app.listen(port, () => {
   console.log(`Server is running at http://localhost:${port}`);
 });
+
+
